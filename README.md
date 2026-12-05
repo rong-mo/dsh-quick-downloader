@@ -4,6 +4,11 @@ DeepSeek Harness 插件：把一个文件切成多段、用多条 HTTP(S) 连接
 
 High-speed threaded downloader for DeepSeek Harness: one file is split into byte ranges fetched in parallel. It also takes over the Harness' plugin installs: check the package (and show its description), download the tarball here (or clone and pack a GitHub repository), verify it, and install from the local file only — removing the old version first on updates. **Settings → High-Speed Threaded Downloader** owns concurrency, the download source, the takeover toggle and destination.
 
+## v1.0.1 / What changed
+
+- **设置页保存不再跳动**：状态行（"已保存" / 报错）常驻一行固定高度，保存时不会再把下面的卡片整体顶下去。
+- **下载目录可以换盘符了**：目录选择器新增「磁盘」一行，列出所有可用盘符（Windows）／根目录（其他系统）一键跳转；路径显示区可点击直接输入路径，回车跳转。原来只能一路点「上一级」，Windows 下永远离不开当前盘。
+
 ## 选择文件后下载 / Select files before downloading
 
 在「新建下载」粘贴地址并点「开始下载」，会先解析地址：

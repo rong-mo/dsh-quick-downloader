@@ -219,6 +219,8 @@ window.__ModuleLoader__.load({
       'picker.empty': '这个目录下没有子目录',
       'picker.notWritable': '该目录不可写',
       'picker.denied': '无法读取该目录',
+      'picker.roots': '磁盘',
+      'picker.pathEdit': '直接输入路径',
       'error.generic': '操作失败',
       'common.retryHint': '可点击重试。',
       'common.close': '关闭',
@@ -506,6 +508,8 @@ window.__ModuleLoader__.load({
       'picker.empty': 'No sub-folders here',
       'picker.notWritable': 'This folder is not writable',
       'picker.denied': 'Cannot read this folder',
+      'picker.roots': 'Drives',
+      'picker.pathEdit': 'Type a path',
       'error.generic': 'Operation failed',
       'common.retryHint': 'You can retry.',
       'common.close': 'Close',
@@ -975,6 +979,8 @@ window.__ModuleLoader__.load({
       const [loading, setLoading] = React.useState(false)
       const [error, setError] = React.useState(null)
       const [newName, setNewName] = React.useState('')
+      const [typing, setTyping] = React.useState(false)
+      const [pathDraft, setPathDraft] = React.useState('')
 
       const load = React.useCallback(async (target) => {
         setLoading(true)
@@ -1054,7 +1060,58 @@ window.__ModuleLoader__.load({
           h('strong', { key: 'label', style: { fontSize: '14px' } }, t('picker.title')),
           h('button', { key: 'x', type: 'button', style: SMALL, onClick: onClose }, t('common.close')),
         ]),
-        h('div', { key: 'path', style: { ...LABEL, wordBreak: 'break-all' } }, listing ? listing.path : (initial || '')),
+        typing
+          ? h('div', { key: 'pathEdit', style: { display: 'flex', gap: '8px', alignItems: 'center' } }, [
+            h('input', {
+              key: 'input',
+              value: pathDraft,
+              autoFocus: true,
+              spellCheck: false,
+              placeholder: t('picker.pathEdit'),
+              onChange: (event) => setPathDraft(event.target.value),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') { event.preventDefault(); const next = pathDraft.trim(); if (next) void load(next) }
+                if (event.key === 'Escape') { event.preventDefault(); setTyping(false) }
+              },
+              style: { ...INPUT, flex: 1, fontFamily: 'inherit' },
+            }),
+            h('button', { key: 'go', type: 'button', style: BUTTON, onClick: () => { const next = pathDraft.trim(); if (next) void load(next) } }, t('picker.choose')),
+            h('button', { key: 'cancel', type: 'button', style: SMALL, onClick: () => setTyping(false) }, t('picker.cancel')),
+          ])
+          : h('button', {
+            key: 'path',
+            type: 'button',
+            title: t('picker.pathEdit'),
+            onClick: () => { setPathDraft(listing ? listing.path : (initial || '')); setTyping(true) },
+            style: {
+              ...LABEL,
+              wordBreak: 'break-all',
+              textAlign: 'left',
+              width: '100%',
+              padding: '6px 8px',
+              borderRadius: '8px',
+              border: '1px dashed var(--dsw-alias-border-l1)',
+              background: 'transparent',
+              cursor: 'text',
+              fontFamily: 'inherit',
+              color: 'var(--dsw-alias-label-secondary)',
+            },
+          }, listing ? listing.path : (initial || '')),
+        listing && listing.roots && listing.roots.length > 1
+          ? h('div', { key: 'roots', style: { display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' } }, [
+            h('span', { key: 'l', style: LABEL }, t('picker.roots')),
+            ...listing.roots.map((root) => h('button', {
+              key: root,
+              type: 'button',
+              'data-picker-root': root,
+              style: {
+                ...SMALL,
+                ...(listing.path.startsWith(root) ? PRIMARY : {}),
+              },
+              onClick: () => void load(root),
+            }, root.replace(/[\\/]+$/, '') || root)),
+          ])
+          : null,
         error ? h('div', { key: 'error', style: { fontSize: '12px', color: 'var(--dsw-alias-state-error-primary)' } }, localizedError(error, t, 'picker.denied')) : null,
         h('div', { key: 'list', style: { overflow: 'auto', display: 'flex', flexDirection: 'column', gap: '2px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '10px', padding: '6px', background: 'var(--dsw-alias-bg-base)', minHeight: '160px' } }, [
           listing && listing.parent
@@ -1294,7 +1351,6 @@ window.__ModuleLoader__.load({
         setError(null)
         try {
           const result = await operation()
-          setNotice('')
           await load()
           return result
         } catch (failure) {
@@ -1334,7 +1390,11 @@ window.__ModuleLoader__.load({
         setRemoveAfterInstall(data.settings.removeAfterInstall === true)
         setFixSource(data.settings.fixSource !== false)
         setDir(data.settings.dir)
-        setNotice(t('settings.saved'))
+        return data
+      }).then((data) => {
+        /* Announce the save only once the refresh settled, so the notice is not
+           wiped by the very state write that follows it. */
+        if (data) setNotice(t('settings.saved'))
         return data
       })
 
@@ -1631,8 +1691,20 @@ window.__ModuleLoader__.load({
           h('p', { key: 'sub', style: { margin: 0, fontSize: '12px', lineHeight: '19px', color: 'var(--dsw-alias-label-secondary)' } }, t('page.subtitle')),
         ]),
 
-        notice ? h('div', { key: 'notice', style: { fontSize: '12px', color: 'var(--dsw-alias-state-success-primary)' } }, notice) : null,
-        error ? h('div', { key: 'error', style: { fontSize: '12px', color: 'var(--dsw-alias-state-error-primary)' } }, localizedError(error, t)) : null,
+        /* One status line always occupies its row: saving used to insert it and
+           shove every card below down, which read as the whole page jumping. */
+        h('div', {
+          key: 'status',
+          'data-settings-status': true,
+          'aria-live': 'polite',
+          style: {
+            minHeight: '18px',
+            fontSize: '12px',
+            lineHeight: '18px',
+            color: error ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-state-success-primary)',
+            wordBreak: 'break-word',
+          },
+        }, error ? localizedError(error, t) : (notice || '')),
 
         /* settings card */
         h('section', { key: 'settings', style: CARD }, [

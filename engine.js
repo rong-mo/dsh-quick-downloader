@@ -1980,6 +1980,28 @@ export class DownloaderEngine {
 }
 
 /** List sub-directories of a path for the directory chooser. */
+/**
+ * Every filesystem root the picker may jump to.
+ *
+ * On POSIX there is exactly one ('/'), so the picker stays a plain tree walk.
+ * On Windows the drive letters are separate trees: `dirname('C:\\') === 'C:\\'`,
+ * so a parent-only walk can never leave the drive it started on. Listing the
+ * mounted drives lets the picker offer them as jump targets — the same set the
+ * system folder dialog shows.
+ * @returns Absolute root paths, drive order first on Windows.
+ */
+export function filesystemRoots() {
+  if (process.platform !== 'win32') return [path.parse(process.cwd()).root || '/']
+  const roots = []
+  for (let code = 65; code <= 90; code += 1) {
+    const drive = `${String.fromCharCode(code)}:\\`
+    try {
+      if (fs.statSync(drive).isDirectory()) roots.push(drive)
+    } catch { /* drive not mounted */ }
+  }
+  return roots.length > 0 ? roots : [path.parse(process.cwd()).root]
+}
+
 export async function browseDirectories(target) {
   const directory = path.resolve(target || platformDownloadDir())
   const entries = await fsp.readdir(directory, { withFileTypes: true })
@@ -1991,6 +2013,7 @@ export async function browseDirectories(target) {
   return {
     path: directory,
     parent: parent === directory ? null : parent,
+    roots: filesystemRoots(),
     dirs,
     writable: await (async () => {
       try { await fsp.access(directory, fs.constants.W_OK); return true } catch { return false }

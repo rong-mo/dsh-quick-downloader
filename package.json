@@ -1,6 +1,6 @@
 {
   "name": "dsh-quick-downloader",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": false,
   "license": "MIT",
   "repository": {
@@ -58,6 +58,6 @@
     }
   },
   "scripts": {
-    "test": "node tests/resolver.test.mjs && node tests/folder.test.mjs && node tests/dns-fix.test.mjs && node tests/resolution-fetch.test.mjs && node tests/selection.test.mjs && node tests/process-timeout.test.mjs && node tests/source.test.mjs && node tests/probe-loss.test.mjs && node tests/trust.test.mjs && node tests/network.test.mjs && node tests/engine.test.mjs && node tests/errors.test.mjs && node tests/timeout.test.mjs && node tests/auto-timeout.test.mjs && node tests/installer.test.mjs && node tests/install-retry.test.mjs && node tests/github.test.mjs && node tests/takeover.test.mjs && node tests/api.test.mjs && node tests/remove-after-install.test.mjs && node tests/client.smoke.test.mjs && node tests/audit/run-all.mjs"
+    "test": "node tests/browse.test.mjs && node tests/resolver.test.mjs && node tests/folder.test.mjs && node tests/dns-fix.test.mjs && node tests/resolution-fetch.test.mjs && node tests/selection.test.mjs && node tests/process-timeout.test.mjs && node tests/source.test.mjs && node tests/probe-loss.test.mjs && node tests/trust.test.mjs && node tests/network.test.mjs && node tests/engine.test.mjs && node tests/errors.test.mjs && node tests/timeout.test.mjs && node tests/auto-timeout.test.mjs && node tests/installer.test.mjs && node tests/install-retry.test.mjs && node tests/github.test.mjs && node tests/takeover.test.mjs && node tests/api.test.mjs && node tests/remove-after-install.test.mjs && node tests/client.smoke.test.mjs && node tests/audit/run-all.mjs"
   }
 }

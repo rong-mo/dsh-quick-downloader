@@ -1,7 +1,10 @@
 # 发布清单 / Publishing checklist
 
-当前状态：**v1.0.0 已完成，测试全绿，本地可安装**。
-GitHub 推送与 npm 发布都需要你的账号凭据，我无法代替完成。
+当前状态：**v1.0.1 已发布**，测试全绿（audit 44/44）。
+- npm: https://www.npmjs.com/package/dsh-quick-downloader
+- GitHub: https://github.com/rong-mo/dsh-quick-downloader
+
+以下章节保留为**再次发布时的参考步骤**。
 
 ## 1. GitHub（令牌 401 失效时）
 

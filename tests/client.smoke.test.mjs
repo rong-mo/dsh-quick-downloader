@@ -274,10 +274,17 @@ try {
     runner.unmount()
   }
   const saved = await mount()
+  /* The status line occupies its row before any save: inserting it later used to
+     shift every card below and read as the whole page jumping on save. */
+  const statusBefore = findNode(saved.tree, (node) => node.props['data-settings-status'])
+  assert.ok(statusBefore, 'the status line must render before the first save')
   await findNode(saved.tree, (node) => node.type === 'button' && text(node) === zh['settings.save']).props.onClick()
   await saved.settle()
   assert.equal(calls('settings')[0].fixSource, true)
   assert.ok(!Object.hasOwn(calls('settings')[0], 'sourceAddress'), 'source address must not reach settings API')
+  const statusAfter = findNode(saved.tree, (node) => node.props['data-settings-status'])
+  assert.equal(statusAfter.props.style.minHeight, '18px', 'the status row keeps its height so saving cannot shift the page')
+  assert.equal(text(statusAfter), zh['settings.saved'], 'the saved notice survives the refresh that follows it')
   saved.unmount()
 
   /* Invalid protocols remain BAD_URL, shown inside the download card. */
