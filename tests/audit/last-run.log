@@ -1,0 +1,79 @@
+
+########## 01-content.mjs ##########
+
+=== 01-content (integrity / protocol / naming) ===
+PASS 1  16-connection segmented 3.4MB file: byte-exact + parallel + no .part  [size=3400000 sha=3accbf63c030e3d3… maxConcurrent=13 rangeReq=14]  (347ms)
+PASS 2a  Range ignored (no Accept-Ranges): probe falls back to single stream, hash ok  [size=2097152 sha=db73bc4918d757c2…]  (87ms)
+PASS 2b  HEAD advertises Accept-Ranges but GET Range returns 200: must fall back, not fail  [size=1048576 sha=e7e5f4f8680037d2…]  (52ms)
+PASS 3a  302 redirect to another local server (Range honoured): hash + redirected filename  [size=1500000 sha=cbcb958a4dcee080… targetRangeReq=7]  (97ms)
+PASS 3b  302 redirect to no-Range server (single stream): file still complete  [size=900000 sha=2eced996e5cece62…]  (49ms)
+PASS 4.1  0-byte file: completes, empty file, no .part, sha of empty  [size=0 sha=e3b0c44298fc1c14…]  (24ms)
+PASS 4.2  1-byte file with Range support: completes with exact content  [size=1 sha=bbeebd879e1dff69…]  (24ms)
+PASS 4.3  file exactly one chunk size (256 KiB): one 206 range, hash ok  [size=262144 sha=5628f5a3e27871c1… rangeReq=2]  (26ms)
+PASS 4.4  file exactly two chunks (512 KiB): boundary of last chunk, hash ok  [size=524288 sha=1c6e8fbc1abc02ab… rangeReq=3]  (47ms)
+PASS 5.1  Content-Disposition filename*=UTF-8'' 中文/emoji -> exact on-disk name  [filename=中文-测试🎉.bin size=300000]  (24ms)
+PASS 5.2  percent-encoded unicode filename from URL path -> decoded on disk  [filename=报告-📦.dat]  (25ms)
+PASS 5.3  path-traversal filename "../../evil.bin" is contained in download dir  [path=evil-escape.bin]  (24ms)
+PASS 5.4  long CJK filename (>255 UTF-8 bytes): must be truncated to a usable name, not fail  [nameBytes=223]  (23ms)
+PASS 6  existing same-name file: download picks a new name, old file untouched  [new=report (1).pdf old=report.pdf untouched]  (45ms)
+PASS 12  server sends chunked body (no content-length): single stream complete  [size=700000 sha=9982c68f31abcf53…]  (27ms)
+
+--- 01-content (integrity / protocol / naming): 15/15 passed, 0 failed (927ms) ---
+AUDIT_RESULT {"suite":"01-content (integrity / protocol / naming)","total":15,"passed":15,"failed":0}
+
+########## 02-lifecycle.mjs ##########
+
+=== 02-lifecycle (pause/resume/cancel/queue/collision/restart) ===
+PASS 7.1  pause keeps .part and partial progress; resume yields exact SHA256  [pausedAt=81920/2097152 bytes; final size=2097152 sha=76f1cf089b086c97…]  (572ms)
+PASS 7.2  pause then cancel: .part deleted, no final file  [canceled=canceled part removed]  (74ms)
+PASS 7.3  cancel during active download: .part deleted, no final file, no zombies  [part removed, no final file]  (48ms)
+PASS 7.4  pause/resume twice: partial chunks stay consistent, final hash ok  [pause points=65536,65536 final sha=aea44392491d8f68…]  (342ms)
+PASS 7.5  pausing task A does not abort/pause concurrent task B  [B completed while A paused; A resumed ok]  (694ms)
+PASS 9.1  maxTasks=1: active never exceeds 1, queued tasks all complete  [3 tasks serialized (maxActive=1, maxDownloading=1)]  (260ms)
+PASS 9.2  maxTasks=1: failed task does not stall the queue  [failed error="HTTP 500"; queued task completed sha=30bd0d5bd972c679…]  (48ms)
+PASS 9.3  maxTasks=2: two concurrent slots used, never exceeded; all 4 complete  [4 tasks, maxActive=2]  (213ms)
+PASS 10.1  same URL added twice: both tasks must complete to distinct, intact files  [paths=file.bin / file (1).bin]  (200ms)
+PASS 10.2  two different URLs with same filename concurrently: no cross-corruption  [files=,]  (179ms)
+PASS 11.1  restart: completed task still completed, file path/hash intact  [status=completed path=persisted.bin]  (145ms)
+PASS 11.2  restart mid-download (immediate reopen): unfinished task is failed, never completed  [restored=failed error="下载在应用重启时中断" part=2097152B]  (33ms)
+PASS 11.2b  restart mid-download (reopen after 900ms): unfinished task still failed per spec  [restored=failed]  (939ms)
+PASS 11.3  restart: resume failed/interrupted task completes with correct SHA256  [resumed from failed; sha=ec51367831ad7500…]  (515ms)
+PASS 11.4  dispose then new engine on same stateFile: old engine must not overwrite new state  [quick task survived restart (2 tasks)]  (1071ms)
+
+--- 02-lifecycle (pause/resume/cancel/queue/collision/restart): 15/15 passed, 0 failed (5339ms) ---
+AUDIT_RESULT {"suite":"02-lifecycle (pause/resume/cancel/queue/collision/restart)","total":15,"passed":15,"failed":0}
+
+########## 03-faults.mjs ##########
+
+=== 03-faults (retry / failure / protocol lies) ===
+PASS 8.1  transient 500 on one chunk (2 attempts): auto-retry then exact file  [retried 3x then completed; sha=98093915f4b33d16…]  (1430ms)
+PASS 8.2  permanent 500 on one chunk: explicit failed (no false success), resume later completes  [failed after 3 attempts; resume recovered sha=20685edc854de012…]  (1318ms)
+PASS 8.3  chunk body shorter than requested (server lies): retries then failed, no corrupt final  [recovered by resuming inside the chunk (hash verified)]  (464ms)
+PASS 8.4  206 Content-Range points at wrong offset: engine must not write it as success  [rejected mismatched 206]  (1286ms)
+PASS 8.5  cancel while a chunk is retrying: canceled cleanly, .part removed, no refetch  [canceled after 364ms, part removed]  (370ms)
+PASS 8.6  HEAD and Range probe blocked with 500, plain GET works: download still succeeds  [size=600000 sha=f641bf0a825fbaef…]  (49ms)
+PASS 8.7  single-stream interrupted mid-body: failed, resume after repair gives exact file  [failed ("terminated"), resume recovered; sha=03c39ce073181f94…]  (88ms)
+PASS 8.8  failed task progress must not inflate to 100% after retrying partial bodies  [recovered inside the chunk (hash verified)]  (462ms)
+
+--- 03-faults (retry / failure / protocol lies): 8/8 passed, 0 failed (5470ms) ---
+AUDIT_RESULT {"suite":"03-faults (retry / failure / protocol lies)","total":8,"passed":8,"failed":0}
+
+########## 04-extras.mjs ##########
+
+=== 04-extras (.part cleanup / retry / overwrite race) ===
+PASS 13.1  clearFinished() after failed task: orphaned .part must be removed  [removed task and .part]  (1593ms)
+PASS 13.2  remove() of failed task: .part is removed (control case)  [.part removed]  (1305ms)
+PASS 13.3  retry() after failed task: resets and completes with exact hash  [retried; sha=e433614ffa14270d…]  (1304ms)
+PASS 13.4  file created at target path during download: must not be silently overwritten  [preserved race-target.bin, wrote race-target (1).bin]  (313ms)
+PASS 13.5  clearFinished() of completed task: final file must stay  [record cleared, file kept]  (25ms)
+PASS 13.6  same filename added sequentially: second gets a new name (control)  [names=seq-name.bin / seq-name (1).bin]  (68ms)
+
+--- 04-extras (.part cleanup / retry / overwrite race): 6/6 passed, 0 failed (4613ms) ---
+AUDIT_RESULT {"suite":"04-extras (.part cleanup / retry / overwrite race)","total":6,"passed":6,"failed":0}
+
+================ AGGREGATE ================
+01-content (integrity / protocol / naming): 15/15 passed, 0 failed
+02-lifecycle (pause/resume/cancel/queue/collision/restart): 15/15 passed, 0 failed
+03-faults (retry / failure / protocol lies): 8/8 passed, 0 failed
+04-extras (.part cleanup / retry / overwrite race): 6/6 passed, 0 failed
+TOTAL: 44/44 passed, 0 failed (0 suite(s) exited non-zero)

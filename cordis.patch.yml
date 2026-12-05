@@ -1,0 +1,36 @@
+# dsh-quick-downloader bundle patch.
+#
+# Rows:
+#   dsh-quick-downloader             Host half: engine + installer + the
+#                                    /dsh-quick-downloader/api route + the
+#                                    download_file / install_plugin tools.
+#   dsh-quick-downloader/visual-fx   The download visual enhancement, as its
+#                                    own switchable component. Disabling it in
+#                                    the plugin page restores the plain bar.
+#
+# A matching patch with a truthy `name` asserts the row name; supplying
+# `config` replaces the row's config wholesale.
+- insert:
+    - id: dsh-quick-downloader
+      name: 'dsh-quick-downloader'
+      config:
+        defaultConnections: 16
+        maxTasks: 2
+        timeoutSeconds: 20
+        timeoutRetries: 3
+        timeoutMode: auto
+        source: auto
+        proxyMode: auto
+        proxy: ''
+        trustCa: true
+        # Correct the saved dependency back to the remote source after a local
+        # install (or a later plugin update cannot be offered at all), and keep
+        # the downloaded package by default.
+        fixSource: true
+        removeAfterInstall: false
+        takeover: true
+        registry: https://registry.npmjs.org
+        mirrorRegistry: https://registry.npmmirror.com
+    - id: dsh-quick-downloader-visual-fx
+      name: 'dsh-quick-downloader/visual-fx'
+      config: {}

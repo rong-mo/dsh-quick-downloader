@@ -1,0 +1,63 @@
+{
+  "name": "dsh-quick-downloader",
+  "version": "1.0.0",
+  "private": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rong-mo/dsh-quick-downloader.git"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "downloader",
+    "multi-connection",
+    "cordis-plugin"
+  ],
+  "description": "为 DSH 提供了一个高速下载器：可在设置页使用完整功能，或让 agent 为你使用。 / A high-speed downloader for DSH: use every feature from the settings page, or let an agent do it for you.",
+  "type": "module",
+  "main": "index.js",
+  "icon": "icon.svg",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./visual-fx": "./visual-fx/index.js",
+    "./visual-fx/locale/*.json": "./visual-fx/locale/*.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "LICENSE",
+    "README.md",
+    "client.js",
+    "cordis.patch.yml",
+    "engine.js",
+    "errors.js",
+    "icon.svg",
+    "index.js",
+    "installer.js",
+    "locale/*.json",
+    "dns-fix.js",
+    "network.js",
+    "resolver.js",
+    "resolution-fetch.js",
+    "selection.js",
+    "source.js",
+    "takeover.js",
+    "trust.js",
+    "visual-fx/index.js",
+    "visual-fx/locale/*.json"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    }
+  },
+  "scripts": {
+    "test": "node tests/resolver.test.mjs && node tests/folder.test.mjs && node tests/dns-fix.test.mjs && node tests/resolution-fetch.test.mjs && node tests/selection.test.mjs && node tests/process-timeout.test.mjs && node tests/source.test.mjs && node tests/probe-loss.test.mjs && node tests/trust.test.mjs && node tests/network.test.mjs && node tests/engine.test.mjs && node tests/errors.test.mjs && node tests/timeout.test.mjs && node tests/auto-timeout.test.mjs && node tests/installer.test.mjs && node tests/install-retry.test.mjs && node tests/github.test.mjs && node tests/takeover.test.mjs && node tests/api.test.mjs && node tests/remove-after-install.test.mjs && node tests/client.smoke.test.mjs && node tests/audit/run-all.mjs"
+  }
+}

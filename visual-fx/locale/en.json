@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Download visual enhancement",
+    "description": "Widens the download progress bar to a full text line, fades it from blue to violet, and centres the percentage. Visual only: it does not change download behaviour or speed."
+  }
+}
