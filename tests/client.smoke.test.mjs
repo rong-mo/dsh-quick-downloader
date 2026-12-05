@@ -184,8 +184,16 @@ const hostSettings = {
 }
 let hostState = { ok: true, ...hostSettings, tasks: [], installs: [] }
 const requests = []
+/* Which picking interaction the stubbed Host reports; tests flip this. */
+let pickerKind = null
 const baseHandler = (action, payload) => {
   if (action === 'state') return hostState
+  if (action === 'capability') return { ok: true, directoryPicker: pickerKind === null ? null : { kind: pickerKind } }
+  if (action === 'pickDirectory') {
+    if (pickerKind !== 'native') return { ok: false, code: 'PICKER_UNAVAILABLE', params: { mode: pickerKind || 'none' } }
+    return { ok: true, path: '/system/picked' }
+  }
+  if (action === 'browse') return { ok: true, path: '/downloads', parent: '/', roots: ['/'], dirs: [], writable: true }
   if (action === 'settings') {
     const { action: ignored, ...settings } = payload
     const saved = { ...hostSettings, ...settings, dir: settings.dir || hostSettings.dir }
@@ -205,7 +213,7 @@ globalThis.fetch = async (url, options = {}) => {
   return { status: result.ok === false ? 400 : 200, json: async () => result }
 }
 const calls = (action) => requests.filter((request) => request.action === action)
-const reset = () => { requests.length = 0; handler = baseHandler; hostState = { ok: true, ...hostSettings, tasks: [], installs: [] } }
+const reset = () => { requests.length = 0; handler = baseHandler; pickerKind = null; hostState = { ok: true, ...hostSettings, tasks: [], installs: [] } }
 async function mount(language = 'zh') {
   const runner = createRenderer(component, { t: translate(language) })
   runner.flushEffects()
@@ -286,6 +294,42 @@ try {
   assert.equal(statusAfter.props.style.minHeight, '18px', 'the status row keeps its height so saving cannot shift the page')
   assert.equal(text(statusAfter), zh['settings.saved'], 'the saved notice survives the refresh that follows it')
   saved.unmount()
+
+  /* No switch may change the document's node count: the removal note used to be
+     a `? : null` row, so flipping its switch inserted a line and pushed every
+     card below it down mid-click. Ride all four combinations of the two switches
+     that decide that note and demand an identical tree shape throughout. */
+  reset()
+  const stable = await mount()
+  const shape = (tree) => {
+    const acc = { elements: 0, texts: 0 }
+    visit(tree, (node) => { if (typeof node.type !== 'function' || node.type.name !== 'Toggle') acc.elements += 1 }, () => { acc.texts += 1 })
+    return acc
+  }
+  const toggleOf = (label) => findNode(stable.tree, (node) => node.type.name === 'Toggle' && node.props.label === label)
+  const noteText = () => text(findNode(stable.tree, (node) => node.props['data-remove-note']))
+  const shapes = []
+  const seen = []
+  for (const [remove, fix] of [[false, true], [true, true], [true, false], [false, false]]) {
+    toggleOf(zh['settings.removeAfterInstall']).props.onChange(remove)
+    stable.render()
+    toggleOf(zh['settings.fixSource']).props.onChange(fix)
+    stable.render()
+    shapes.push(shape(stable.tree))
+    seen.push(noteText())
+    assert.ok(noteText().length > 0, 'the note keeps a visible explanation in every state')
+    assert.equal(findNode(stable.tree, (node) => node.props['data-remove-note']).props.style.minHeight, '38px')
+  }
+  assert.equal(new Set(shapes.map((s) => s.elements)).size, 1, 'no switch may add or remove an element')
+  assert.equal(new Set(shapes.map((s) => s.texts)).size, 1, 'no switch may add or remove a text node')
+  assert.equal(seen[1], zh['settings.removeAfterInstallWarn'], 'removal with source correction explains it stays updatable')
+  assert.equal(seen[2], zh['settings.removeAfterInstallWarnNoFix'], 'removal without source correction warns about the npm fallback')
+  const save2 = findNode(stable.tree, (node) => node.type === 'button' && text(node) === zh['settings.save'])
+  const beforeSave = shape(stable.tree)
+  await save2.props.onClick()
+  await stable.settle()
+  assert.deepEqual(shape(stable.tree), beforeSave, 'saving must not change the tree shape either')
+  stable.unmount()
 
   /* Invalid protocols remain BAD_URL, shown inside the download card. */
   reset()
@@ -538,12 +582,39 @@ try {
   assert.ok(source.includes('function Toggle('))
   assert.ok(source.includes("role: 'switch'"))
   assert.ok(source.includes('settings.removeAfterInstallWarnNoFix'))
-  assert.ok(/fixSource\s*\?\s*'var\(--dsw-alias-label-secondary\)'\s*:\s*'var\(--dsw-alias-state-warn-primary\)'/.test(source))
+  /* The removal note is a fixed slot, not a conditional row: rendering it only
+     while the switch was on inserted a line and shifted every card below it.
+     Its colour is what varies, so the regex pins the condition to the values. */
+  assert.ok(/removeAfterInstall\s*&&\s*!fixSource[\s\S]{0,120}?'var\(--dsw-alias-state-warn-primary\)'/.test(source), 'the note warns only when removal can lose the source')
   const fileComponent = source.slice(source.indexOf('function FileSelection('), source.indexOf('/* -------------------------------------------------------------- section */'))
   assert.ok(!/#(?:[a-f\d]{3}|[a-f\d]{6})\b|rgba?\(|hsla?\(/i.test(fileComponent), 'new file UI must use theme tokens rather than fixed colors')
   assert.ok(!source.includes('@deepseek-ai/dsh-client-ui-primitives'))
   assert.ok(renderers.every((runner) => runner.lateWrites === 0))
-  console.log('ok client smoke: slot/order, bilingual locales, source removal, direct fast path, checkbox/radio selection, batch/retry/navigation, request races and unmount cleanup')
+
+  /* The directory seam is either an OS chooser or in-app browsing, never both.
+     A "choose folder" button therefore has to promise what it will actually do,
+     and must fall back to our own picker instead of calling a verb the composed
+     backend cannot serve (`directory-picker/unavailable`). */
+  for (const [kind, expected] of [['native', zh['picker.system']], ['browse', zh['form.choose']]]) {
+    reset()
+    pickerKind = kind
+    const runner = await mount()
+    const pick = findNode(runner.tree, (node) => node.props['data-pick-directory'] === 'default')
+    assert.equal(text(pick), expected, kind + ' composition must label the button for what it does')
+    await pick.props.onClick()
+    await runner.settle()
+    if (kind === 'native') {
+      assert.equal(calls('pickDirectory').length, 1, 'a native composition uses the system dialog')
+      assert.equal(calls('browse').length, 0)
+      assert.equal(nodes(runner.tree).some((node) => node.type.name === 'DirectoryPicker'), false, 'no custom dialog over a system one')
+      assert.equal(calls('settings').length, 0, 'picking a folder alone never saves settings')
+    } else {
+      assert.equal(calls('pickDirectory').length, 0, 'a browse composition must not call an unsupported verb')
+      assert.ok(nodes(runner.tree).some((node) => node.type.name === 'DirectoryPicker'), 'browse falls back to the in-app picker')
+    }
+    runner.unmount()
+  }
+  console.log('ok client smoke: slot/order, bilingual locales, source removal, direct fast path, checkbox/radio selection, batch/retry/navigation, request races, layout stability and picker compositions')
 } finally {
   for (const runner of renderers) runner.unmount()
   assert.equal(intervals.size, 0, 'every stub polling interval must be disposed')

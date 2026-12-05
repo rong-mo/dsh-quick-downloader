@@ -4,6 +4,15 @@ DeepSeek Harness 插件：把一个文件切成多段、用多条 HTTP(S) 连接
 
 High-speed threaded downloader for DeepSeek Harness: one file is split into byte ranges fetched in parallel. It also takes over the Harness' plugin installs: check the package (and show its description), download the tarball here (or clone and pack a GitHub repository), verify it, and install from the local file only — removing the old version first on updates. **Settings → High-Speed Threaded Downloader** owns concurrency, the download source, the takeover toggle and destination.
 
+## v1.0.2 / What changed
+
+- **设置页真的不再跳了**：上一版只把「已保存」提示改成常驻行，漏了同一类写法——「安装成功后移除下载文件」下面那句后果说明仍然是「只在开关打开时渲染」。拨这个开关会当场插入一行，把下面所有卡片整体推下去。现在这句说明常驻，四个开关组合下节点数完全一致（111 个元素 / 55 段文字），并加了回归测试锁死：任何开关都不许增减节点。
+- **选择目录改为系统对话框**：宿主组成了原生选择器（桌面端）时，「选择目录」直接打开系统文件夹对话框，按钮也写「系统对话框」——就是 DSH 自己选工作区那种。目录选择接口是二选一的：原生对话框和自绘浏览互斥，所以浏览器/手机上退回内置的「浏览选择」（含磁盘/盘符与直接输入路径），按钮写「选择目录」，不会去调用一个必然失败的能力。
+- **新增错误码**：「这个环境没有可用的系统文件夹对话框」会明确说明并自动改用浏览选择，不再只是「点了没反应」。
+
+- **Fixed the settings page jumping**: the previous release only made the "Saved" notice a permanent row; the consequence note under "Remove the downloaded file after installing" was still rendered only while that switch was on, so flipping it inserted a line and pushed every card below it down. The note now occupies its row in all four switch combinations (identical 111 elements / 55 text nodes), locked by a regression test that forbids any switch from adding or removing a node.
+- **Choosing a folder now opens the system dialog**: when the Host composes a native picker (desktop), the button reads "System dialog" and opens the OS folder chooser — the one DSH itself uses for the workspace folder. The directory seam is either native or in-app browsing, never both, so a browser/phone composition falls back to the built-in Browse picker (drives and a typeable path) instead of calling a verb that always fails.
+
 ## v1.0.1 / What changed
 
 - **设置页保存不再跳动**：状态行（"已保存" / 报错）常驻一行固定高度，保存时不会再把下面的卡片整体顶下去。

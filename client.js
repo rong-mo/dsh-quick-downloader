@@ -163,8 +163,12 @@ window.__ModuleLoader__.load({
       'settings.fixSourceDone': '来源已更正为 {source}',
       'settings.removeAfterInstall': '安装成功后移除下载文件',
       'settings.removeAfterInstallHint': '安装成功后删掉已经校验过的安装包。关掉会留着，下次重新安装或更新同一插件时不必重新下载。',
-      'settings.removeAfterInstallWarn': '已打开「安装后更正代码来源」：依赖已经指向远程来源，删掉本地包不影响以后更新，只是下次要重新下载一遍。',
-      'settings.removeAfterInstallWarnNoFix': '「安装后更正代码来源」是关的：删除时只能把依赖改回 npm 版本号。Git 装的插件没有 npm 来源，包会保留不删。',
+      /* The three notes below share one fixed slot and are written to read in
+         the same number of lines, because a difference would resize the slot and
+         shift every card underneath the moment a switch moves. */
+      'settings.removeAfterInstallWarn': '删除只影响本地安装包，依赖已经指向远程来源：以后更新照常，只是下次要重新下载一遍。',
+      'settings.removeAfterInstallWarnNoFix': '依赖会回退到 npm 版本号。Git 安装的插件没有 npm 来源，它的安装包会保留，不会被删除。',
+      'settings.removeAfterInstallIdle': '关掉会保留已校验的安装包，下次重新安装或更新同一插件时不必重新下载；打开则每次都要重新下载。',
       'install.dropped': '安装包已移除',
       'install.kept': '安装包已保留',
       'install.retry': '重试安装',
@@ -221,6 +225,10 @@ window.__ModuleLoader__.load({
       'picker.denied': '无法读取该目录',
       'picker.roots': '磁盘',
       'picker.pathEdit': '直接输入路径',
+      'picker.system': '系统对话框',
+      'picker.browse': '浏览选择',
+      'picker.systemOpening': '正在打开…',
+      'picker.browseOnly': '这个环境没有系统文件夹对话框，请用「浏览选择」。',
       'error.generic': '操作失败',
       'common.retryHint': '可点击重试。',
       'common.close': '关闭',
@@ -262,6 +270,8 @@ window.__ModuleLoader__.load({
       'err.IS_DIRECTORY': "目标位置是一个文件夹，不能当文件名使用。请换一个文件名。",
       'err.DIR_MISSING': "保存目录不存在或无法访问。请重新选择一个下载目录。",
       'err.FILE_BUSY': "文件正被其他程序占用，暂时无法写入。请关闭占用它的程序后重试。",
+      'err.PICKER_UNAVAILABLE': "这个环境没有可用的系统文件夹对话框（{mode}）。已改用「浏览选择」，可以在里面直接挑选或输入路径。",
+      'err.PICKER_CANCELED': "没有选择文件夹。",
       'err.FILE_NAME': "无法确定保存的文件名，请重试或手动指定文件名。",
       'err.INTERRUPTED': "下载在应用重启时中断。可以点「重试」重新下载（会从头开始）。",
       'err.TASK_NOT_FOUND': "任务不存在，可能已经被删除。",
@@ -452,8 +462,9 @@ window.__ModuleLoader__.load({
       'settings.fixSourceDone': 'Source corrected to {source}',
       'settings.removeAfterInstall': 'Remove the downloaded file after installing',
       'settings.removeAfterInstallHint': 'Deletes the verified package once the install succeeds. Leaving it on keeps a reinstall or an update free of a new download.',
-      'settings.removeAfterInstallWarn': '"Correct the code source after installing" is on: the dependency already points at the remote source, so removing the local file costs only the next download.',
-      'settings.removeAfterInstallWarnNoFix': '"Correct the code source after installing" is off: removal can only fall back to the npm version, and a Git-installed plugin has no npm source, so its package is kept.',
+      'settings.removeAfterInstallWarn': 'Removal only drops the local package; the dependency already points at the remote source, so updates keep working and only the next download is repeated.',
+      'settings.removeAfterInstallWarnNoFix': 'The dependency falls back to the npm version. A Git-installed plugin has no npm source of its own, so its package is kept and never deleted.',
+      'settings.removeAfterInstallIdle': 'Leaving it off keeps the verified package, so a reinstall or an update of the same plugin skips the download; turning it on downloads every time.',
       'install.dropped': 'Downloaded file removed',
       'install.kept': 'Downloaded file kept',
       'install.retry': 'Retry install',
@@ -510,6 +521,10 @@ window.__ModuleLoader__.load({
       'picker.denied': 'Cannot read this folder',
       'picker.roots': 'Drives',
       'picker.pathEdit': 'Type a path',
+      'picker.system': 'System dialog',
+      'picker.browse': 'Browse',
+      'picker.systemOpening': 'Opening…',
+      'picker.browseOnly': 'This environment has no system folder dialog; use Browse.',
       'error.generic': 'Operation failed',
       'common.retryHint': 'You can retry.',
       'common.close': 'Close',
@@ -551,6 +566,8 @@ window.__ModuleLoader__.load({
       'err.IS_DIRECTORY': "The target is a folder, not a file name. Choose another file name.",
       'err.DIR_MISSING': "The destination folder does not exist or cannot be reached. Choose a download folder again.",
       'err.FILE_BUSY': "The file is busy in another program and cannot be written right now. Close it and retry.",
+      'err.PICKER_UNAVAILABLE': "This environment has no system folder dialog available ({mode}). Browse is used instead — pick a folder or type a path there.",
+      'err.PICKER_CANCELED': "No folder was chosen.",
       'err.FILE_NAME': "Could not settle on a file name. Retry, or give the file a name yourself.",
       'err.INTERRUPTED': "The download was interrupted by an app restart. Retry to download it again (it starts over).",
       'err.TASK_NOT_FOUND': "That task no longer exists; it may have been deleted.",
@@ -1281,6 +1298,11 @@ window.__ModuleLoader__.load({
       const [downloadError, setDownloadError] = React.useState(null)
       const [addedCount, setAddedCount] = React.useState(null)
       const [picker, setPicker] = React.useState(null)
+      /* Which picking interaction the Host serves, read once on mount. The seam
+         is either an OS chooser or in-app browsing, never both, so a single
+         "choose folder" button cannot honestly serve every composition. */
+      const [dirPicker, setDirPicker] = React.useState(undefined)
+      const [systemBusy, setSystemBusy] = React.useState('')
       const [notice, setNotice] = React.useState('')
       const [error, setError] = React.useState(null)
       const [busy, setBusy] = React.useState('')
@@ -1318,6 +1340,11 @@ window.__ModuleLoader__.load({
       React.useEffect(() => {
         active.current = true
         void load()
+        /* One probe per mount: the composition cannot change without a reload,
+           so polling it would only add a request per second for a constant. */
+        void api('capability', null, 'GET')
+          .then((data) => { if (active.current) setDirPicker(data.directoryPicker || null) })
+          .catch(() => { if (active.current) setDirPicker(null) })
         const timer = setInterval(() => { void load() }, 900)
         return () => {
           active.current = false
@@ -1418,6 +1445,41 @@ window.__ModuleLoader__.load({
           setProxyNotice(localizedError(failure instanceof Error ? failure : { message: t('error.generic') }, t))
         } finally {
           setProxyBusy(false)
+        }
+      }
+
+      /**
+       * Ask for a folder, preferring the Host's own OS chooser.
+       *
+       * A native composition opens the real system dialog the user expects; when
+       * the Host serves in-app browsing instead, the only honest fallback is our
+       * own picker, so the request fails with a code the UI already renders
+       * rather than a dialog that never appears.
+       * @param mode - which field the chosen path belongs to.
+       */
+      const chooseDirectory = async (mode) => {
+        const initial = mode === 'default' ? (dir || (state && state.dir) || '') : (dest || (state && state.dir) || '')
+        if (!dirPicker || dirPicker.kind !== 'native') {
+          setPicker({ mode, initial })
+          return
+        }
+        setSystemBusy(mode)
+        try {
+          const data = await api('pickDirectory', {})
+          if (!active.current) return
+          /* null is a cancelled dialog: the field keeps what it already held. */
+          if (data && typeof data.path === 'string' && data.path) {
+            if (mode === 'default') setDir(data.path)
+            else onDestination(data.path)
+          }
+        } catch (failure) {
+          if (!active.current) return
+          /* A composition that lost its native backend between probe and click
+             still has a working fallback, so offer it instead of a dead end. */
+          if (failure && failure.code === 'PICKER_UNAVAILABLE') setPicker({ mode, initial })
+          else setError(failure instanceof Error ? failure : { message: t('error.generic') })
+        } finally {
+          if (active.current) setSystemBusy('')
         }
       }
 
@@ -1948,9 +2010,11 @@ window.__ModuleLoader__.load({
               h('button', {
                 key: 'pick',
                 type: 'button',
-                style: BUTTON,
-                onClick: () => setPicker({ mode: 'default', initial: dir || (state && state.dir) || '' }),
-              }, t('form.choose')),
+                style: systemBusy === 'default' ? { ...BUTTON, ...PRIMARY_DISABLED } : BUTTON,
+                disabled: systemBusy === 'default',
+                'data-pick-directory': 'default',
+                onClick: () => void chooseDirectory('default'),
+              }, systemBusy === 'default' ? t('picker.systemOpening') : (dirPicker && dirPicker.kind === 'native' ? t('picker.system') : t('form.choose'))),
             ]),
           ]),
           /* A local install points the plugin at the download cache, which
@@ -1983,17 +2047,26 @@ window.__ModuleLoader__.load({
               h('span', { key: 'text', style: { ...LABEL, color: 'var(--dsw-alias-label-primary)', fontSize: '13px' } }, t('settings.removeAfterInstall')),
             ]),
             h('span', { key: 'hint', style: LABEL }, t('settings.removeAfterInstallHint')),
-            removeAfterInstall
-              ? h('span', {
-                key: 'warn',
-                role: 'note',
-                style: {
-                  fontSize: '12px',
-                  lineHeight: '19px',
-                  color: fixSource ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-state-warn-primary)',
-                },
-              }, t(fixSource ? 'settings.removeAfterInstallWarn' : 'settings.removeAfterInstallWarnNoFix'))
-              : null,
+            /* The consequence note keeps its row in every combination. Rendering
+               it only while the switch is on inserted a line and pushed every card
+               below it down mid-click, which read as the whole settings page
+               jumping. Its three texts are written to the same length band so
+               flipping either switch cannot change how many lines it wraps to. */
+            h('span', {
+              key: 'warn',
+              role: 'note',
+              'data-remove-note': true,
+              style: {
+                fontSize: '12px',
+                lineHeight: '19px',
+                minHeight: '38px',
+                color: removeAfterInstall && !fixSource
+                  ? 'var(--dsw-alias-state-warn-primary)'
+                  : 'var(--dsw-alias-label-secondary)',
+              },
+            }, t(removeAfterInstall
+              ? (fixSource ? 'settings.removeAfterInstallWarn' : 'settings.removeAfterInstallWarnNoFix')
+              : 'settings.removeAfterInstallIdle')),
           ]),
           h('div', { key: 'actions', style: { display: 'flex', alignItems: 'center', gap: '10px' } }, [
             h('button', { key: 'save', type: 'button', style: PRIMARY, disabled: busy === 'settings', onClick: () => void saveSettings() }, t('settings.save')),
@@ -2035,9 +2108,10 @@ window.__ModuleLoader__.load({
                 }),
                 h('button', {
                   key: 'pick', type: 'button', style: SMALL,
-                  disabled: downloadPhase === 'adding',
-                  onClick: () => setPicker({ mode: 'dest', initial: dest || (state && state.dir) || '' }),
-                }, t('form.choose')),
+                  disabled: downloadPhase === 'adding' || systemBusy === 'dest',
+                  'data-pick-directory': 'dest',
+                  onClick: () => void chooseDirectory('dest'),
+                }, systemBusy === 'dest' ? t('picker.systemOpening') : (dirPicker && dirPicker.kind === 'native' ? t('picker.system') : t('form.choose'))),
               ]),
             ]),
             h('label', { key: 'name', style: { display: 'flex', flexDirection: 'column', gap: '4px', flex: '1 1 200px', minWidth: 0 } }, [

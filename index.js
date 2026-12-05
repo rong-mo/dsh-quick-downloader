@@ -25,6 +25,10 @@ import { resolveForPicker } from './resolver.js'
 import { createResolutionFetch } from './resolution-fetch.js'
 
 export const inject = ['webServer']
+/* `directoryPicker` is deliberately absent: a host composition without a
+   picker backend must still load this plugin. The Host half reports which
+   interaction (native OS chooser or in-app browse) is composed so the settings
+   page can offer the matching affordance instead of a button that always fails. */
 
 const NS = 'dsh-quick-downloader'
 const LEGACY_NS = 'dsh-downloader'
@@ -116,6 +120,59 @@ function gate(ctx, handler) {
       return
     }
     handler(req, res)
+  }
+}
+
+/**
+ * Which directory-picking interaction this Host composition serves.
+ *
+ * The picker seam is a discriminated capability, not one method set: a `native`
+ * backend opens one OS chooser on the host display, while `browse` serves the
+ * listing primitives an in-app browser needs. These two are mutually exclusive —
+ * calling `pick` on a browse backend is refused, not approximated — so the
+ * settings page has to know which one it has before offering a button.
+ * @returns the composed kind, or null when no picker is mounted at all.
+ */
+function directoryPickerCapability(ctx) {
+  let service
+  try { service = ctx.get('directoryPicker') } catch { service = undefined }
+  if (!service || typeof service.capability !== 'function') return null
+  try {
+    const capability = service.capability()
+    return capability && typeof capability.kind === 'string' ? { kind: capability.kind } : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Open the host's own directory chooser, when the composed backend is a native one.
+ *
+ * Returning null rather than throwing on every unavailable path is deliberate:
+ * the caller (`pickDirectory` route) turns null into a typed failure the settings
+ * page already knows how to render, so a missing backend never surfaces as a
+ * stack trace in the browser console.
+ * @param ctx - Host context carrying the composed picker.
+ * @returns the chosen absolute path, or null when cancelled or unavailable.
+ */
+async function pickDirectory(ctx) {
+  let service
+  try { service = ctx.get('directoryPicker') } catch { service = undefined }
+  if (!service || typeof service.capability !== 'function') {
+    throw new DownloadError('PICKER_UNAVAILABLE', { mode: 'none' })
+  }
+  const capability = service.capability()
+  if (!capability || capability.kind !== 'native' || typeof capability.pick !== 'function') {
+    throw new DownloadError('PICKER_UNAVAILABLE', { mode: capability ? capability.kind : 'none' })
+  }
+  try {
+    const picked = await capability.pick(new AbortController().signal)
+    return typeof picked === 'string' && picked ? picked : null
+  } catch (error) {
+    /* An abort here can only be ours, and a closed chooser is a cancellation
+       rather than a broken environment, so it keeps the "cancelled" outcome. */
+    if (error && (error.name === 'AbortError' || error.code === 'ABORT_ERR')) return null
+    throw error instanceof DownloadError ? error : errorFromUnknown(error)
   }
 }
 
@@ -319,6 +376,17 @@ export function apply(ctx, config = {}) {
             },
             dirs: platformDirectories(engine.settings.dir),
           })
+          return
+        }
+        case 'capability': {
+          writeJson(res, 200, { ok: true, directoryPicker: directoryPickerCapability(ctx) })
+          return
+        }
+        case 'pickDirectory': {
+          /* A cancelled chooser is an ordinary outcome, not a failure: `path: null`
+             lets the page keep whatever the field already held. */
+          const picked = await pickDirectory(ctx)
+          writeJson(res, 200, { ok: true, path: picked })
           return
         }
         case 'browse': {

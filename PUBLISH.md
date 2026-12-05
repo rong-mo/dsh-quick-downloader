@@ -1,6 +1,6 @@
 # 发布清单 / Publishing checklist
 
-当前状态：**v1.0.1 已发布**，测试全绿（audit 44/44）。
+当前状态：**v1.0.2 已发布**，测试全绿（audit 44/44，20 套 + 客户端冒烟）。
 - npm: https://www.npmjs.com/package/dsh-quick-downloader
 - GitHub: https://github.com/rong-mo/dsh-quick-downloader
 

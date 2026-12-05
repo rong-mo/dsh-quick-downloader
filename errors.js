@@ -162,6 +162,17 @@ export const ERROR_MESSAGES = {
     zh: '文件正被其他程序占用，暂时无法写入。请关闭占用它的程序后重试。',
     en: 'The file is busy in another program and cannot be written right now. Close it and retry.',
   },
+  /* The picker seam is either an OS chooser (`native`) or in-app browsing
+     (`browse`), never both, so the settings page needs a failure it can show
+     instead of a dialog that silently never appears. */
+  PICKER_UNAVAILABLE: {
+    zh: '这个环境没有可用的系统文件夹对话框（{mode}）。请改用「浏览选择」，在里面直接挑选或输入路径。',
+    en: 'This environment has no system folder dialog available ({mode}). Use Browse instead to pick a folder or type a path there.',
+  },
+  PICKER_CANCELED: {
+    zh: '没有选择文件夹。',
+    en: 'No folder was chosen.',
+  },
   FILE_NAME: {
     zh: '无法确定保存的文件名，请重试或手动指定文件名。',
     en: 'Could not settle on a file name. Retry, or give the file a name yourself.',
